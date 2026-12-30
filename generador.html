@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Generador CajaFácil POS</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,sans-serif}
+body{background:#0f172a;color:#fff;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;padding:16px}
+.box{background:#1e293b;padding:22px;border-radius:16px;width:100%;max-width:400px;box-shadow:0 10px 25px rgba(0,0,0,.4)}
+h2{margin:0 0 6px;font-size:1.3rem}
+label{display:block;font-size:.85rem;color:#94a3b8;margin-top:12px;font-weight:600}
+input,select{width:100%;padding:12px;margin-top:6px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:1rem}
+button{width:100%;padding:13px;margin-top:12px;border-radius:10px;border:none;font-size:1rem;font-weight:700;cursor:pointer}
+.b-gen{background:#3b82f6;color:#fff}.b-cop{background:#475569;color:#fff}.b-wa{background:#16a34a;color:#fff}
+.res{background:#0f172a;border:2px dashed #38bdf8;padding:16px;border-radius:12px;text-align:center;margin-top:16px;font-size:1.45rem;font-weight:800;letter-spacing:1.5px;color:#38bdf8;word-break:break-all}
+.tag-tipo{font-size:.8rem;text-align:center;margin-top:5px;color:#fbbf24;font-weight:600}
+</style>
+</head>
+<body>
+<div class="box">
+  <h2>🔑 Generador CajaFácil POS</h2>
+  <p style="font-size:.85rem;color:#94a3b8;margin:0">Panel privado de activación y pruebas</p>
+
+  <label>Tipo de Licencia:</label>
+  <select id="tipo">
+    <option value="perm">✅ Definitiva (Pago Único - Para siempre)</option>
+    <option value="trial">⏳ Prueba Gratis (30 Días)</option>
+  </select>
+
+  <label>Nombre del comercio (opcional):</label>
+  <input type="text" id="nom" placeholder="Ej: Despensa Don José">
+
+  <label>Celular del cliente (tal como lo cargará en la app):</label>
+  <input type="tel" id="tel" placeholder="Ej: 1122334455">
+
+  <button class="b-gen" onclick="crear()">⚡ Generar Clave</button>
+
+  <div class="res" id="out">---</div>
+  <div class="tag-tipo" id="info-tipo"></div>
+
+  <button class="b-cop" onclick="copiar()">📋 Copiar Solo la Clave</button>
+  <button class="b-wa" onclick="enviarWA()">💬 Enviar Clave e Instrucciones por WhatsApp</button>
+</div>
+<script>
+const APP_URL = 'https://almacen-' + 'pos-v3.vercel.app';
+let esPrueba = false;
+let fechaFinTxt = '';
+
+function crear() {
+  let clean = document.getElementById('tel').value.replace(/\D/g, '');
+  let tipo = document.getElementById('tipo').value;
+  if (clean.length < 6) return alert("Ingresá un número de celular válido.");
+
+  let sub = clean.slice(-8);
+  let num = parseInt(sub, 10);
+
+  if (tipo === 'perm') {
+    let code = ((num * 73 + 1945) % 899999) + 100000;
+    document.getElementById('out').innerText = 'CF-' + code;
+    document.getElementById('info-tipo').innerText = 'Licencia Permanente (Sin vencimiento)';
+    esPrueba = false;
+  } else {
+    let hoy = new Date();
+    hoy.setDate(hoy.getDate() + 30);
+    let yy = String(hoy.getFullYear()).slice(-2);
+    let mm = String(hoy.getMonth() + 1).padStart(2, '0');
+    let dd = String(hoy.getDate()).padStart(2, '0');
+    let expStr = yy + mm + dd;
+    let expNum = parseInt(expStr, 10);
+    let code = (((num + expNum) * 89 + 2026) % 899999) + 100000;
+
+    document.getElementById('out').innerText = 'CF20-' + code + '-' + expStr;
+    fechaFinTxt = dd + '/' + mm + '/20' + yy;
+    document.getElementById('info-tipo').innerText = '⏳ Prueba válida hasta el ' + fechaFinTxt;
+    esPrueba = true;
+  }
+}
+
+function copiar() {
+  let txt = document.getElementById('out').innerText;
+  if (txt === '---') return alert("Primero generá una clave.");
+  navigator.clipboard.writeText(txt);
+  alert("Clave copiada: " + txt);
+}
+function enviarWA() {
+  let txt = document.getElementById('out').innerText;
+  let tel = document.getElementById('tel').value.replace(/\D/g, '');
+  let nom = document.getElementById('nom').value.trim() || 'tu comercio';
+  if (txt === '---') return alert("Primero generá una clave.");
+
+  let cleanTel = tel.replace(/^0+/, '');
+  let destino = cleanTel.startsWith('54') ? cleanTel : '549' + cleanTel;
+
+  let encabezado = esPrueba
+    ? "¡Hola! Te envío tu *Prueba Gratis de 30 Días* de *CajaFácil POS* para *" + nom + "*.\n📅 *Válida hasta:* " + fechaFinTxt + "\n\n"
+    : "¡Hola! Gracias por adquirir *CajaFácil POS* para *" + nom + "*.\n\n";
+
+  let msg = encodeURIComponent(
+    encabezado +
+    "🔑 *Tu clave de activación es:* " + txt + "\n" +
+    "📱 *Celular registrado:* " + tel + "\n\n" +
+    "📲 *Pasos para instalarla en tu celular:*\n" +
+    "1. Entrá desde Google Chrome (o Safari en iPhone) a: " + APP_URL + "\n" +
+    "2. Completá el nombre de tu comercio, tu celular (" + tel + ") y la clave *" + txt + "*.\n" +
+    "3. Guardala en tu pantalla de inicio (\"Agregar a la pantalla principal / Instalar\").\n" +
+    "4. Abrila una vez con internet y ¡listo! Ya funciona incluso sin conexión."
+  );
+  location.href = "whatsapp://send?phone=" + destino + "&text=" + msg;
+}
+</script>
+</body>
+</html>
